@@ -1,0 +1,12 @@
+[Unit]
+Description=Outer Display: light the outer display on a multifunction button press
+After=lipstick.service
+
+[Service]
+Type=simple
+ExecStart=/usr/share/outerdisplay/bin/outerdisplay-wake.sh
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=user-session.target

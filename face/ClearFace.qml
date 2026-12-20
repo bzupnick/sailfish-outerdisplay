@@ -5,6 +5,7 @@ import org.nemomobile.systemsettings 1.0
 import QOfono 0.2
 import Sailfish.Policy 1.0
 import Sailfish.Telephony 1.0
+import Nemo.DBus 2.0
 
 // A readable face for the Callback 8020 outer display (128 x 160).
 // Lipstick loads this file by the /desktop/lipstick-jolla-home/aux_display_view
@@ -19,6 +20,8 @@ Rectangle {
     property string callerName
     // Set by the app's preview instead of lipstick's notification list.
     property var previewCounts: null
+    // Set by the app's preview instead of a real media player: {title, artist, status}
+    property var previewMedia: null
 
     ConfigurationValue { id: optShowDate;      key: "/apps/outerdisplay/show_date";          defaultValue: true }
     ConfigurationValue { id: optShowNotifs;    key: "/apps/outerdisplay/show_notifications"; defaultValue: true }
@@ -26,6 +29,7 @@ Rectangle {
     ConfigurationValue { id: optPrettyNumbers; key: "/apps/outerdisplay/pretty_numbers";     defaultValue: true }
     ConfigurationValue { id: optFont;          key: "/apps/outerdisplay/font";               defaultValue: "DejaVu Sans" }
     ConfigurationValue { id: optClockSize;     key: "/apps/outerdisplay/clock_size";         defaultValue: 46 }
+    ConfigurationValue { id: optShowMedia;     key: "/apps/outerdisplay/show_media";         defaultValue: true }
     // JSON object: app name -> theme icon name, written by the app.
     ConfigurationValue { id: optAppIcons;      key: "/apps/outerdisplay/app_icons";          defaultValue: "{}" }
     // JSON object: app name -> {category, appIcon}, written here for the app's mapping page.
@@ -200,6 +204,89 @@ Rectangle {
         onTriggered: face.refreshGroups()
     }
 
+    // --- now playing, from any MPRIS player on the session bus -------------
+    // Polled while lit: the list of players, then each one's PlaybackStatus;
+    // the first "Playing" wins, else a "Paused" one, else nothing is shown.
+    property string mediaTitle: ""
+    property string mediaArtist: ""
+    property string mediaStatus: ""
+    readonly property bool showMedia: (optShowMedia.value !== false && optShowMedia.value !== "false")
+                                      && (previewMedia ? previewMedia.status !== "" : mediaStatus !== "")
+    readonly property string mediaLine1: previewMedia ? previewMedia.title : mediaTitle
+    readonly property string mediaLine2: previewMedia ? previewMedia.artist : mediaArtist
+    readonly property string mediaGlyph: (previewMedia ? previewMedia.status : mediaStatus) === "Playing" ? "\u25B6 " : "\u25AE\u25AE "
+
+    DBusInterface {
+        id: busDaemon
+        bus: DBus.SessionBus
+        service: "org.freedesktop.DBus"
+        path: "/org/freedesktop/DBus"
+        iface: "org.freedesktop.DBus"
+    }
+
+    DBusInterface {
+        id: player
+        bus: DBus.SessionBus
+        path: "/org/mpris/MediaPlayer2"
+        iface: "org.freedesktop.DBus.Properties"
+    }
+
+    function pollMedia() {
+        if (face.previewMedia || !(optShowMedia.value !== false && optShowMedia.value !== "false"))
+            return
+        busDaemon.call("ListNames", [], function (names) {
+            var players = []
+            for (var i = 0; i < names.length; ++i)
+                if (names[i].indexOf("org.mpris.MediaPlayer2.") === 0)
+                    players.push(names[i])
+            checkPlayer(players, 0, "")
+        }, function () { setMedia("", "", "") })
+    }
+
+    function checkPlayer(players, i, paused) {
+        if (i >= players.length) {
+            if (paused !== "")
+                fetchMetadata(paused, "Paused")
+            else
+                setMedia("", "", "")
+            return
+        }
+        player.service = players[i]
+        player.call("Get", ["org.mpris.MediaPlayer2.Player", "PlaybackStatus"], function (status) {
+            if (status === "Playing")
+                fetchMetadata(players[i], "Playing")
+            else
+                checkPlayer(players, i + 1, (status === "Paused" && paused === "") ? players[i] : paused)
+        }, function () { checkPlayer(players, i + 1, paused) })
+    }
+
+    function fetchMetadata(service, status) {
+        player.service = service
+        player.call("Get", ["org.mpris.MediaPlayer2.Player", "Metadata"], function (meta) {
+            var title = meta ? (meta["xesam:title"] || "") : ""
+            var artist = meta ? meta["xesam:artist"] : ""
+            if (artist && artist.length !== undefined && typeof artist !== "string")
+                artist = artist.join(", ")
+            if (!title && meta && meta["xesam:url"])
+                title = decodeURIComponent(String(meta["xesam:url"]).split("/").pop())
+            if (!title)
+                title = service.replace("org.mpris.MediaPlayer2.", "").replace(/\.instance\d+$/, "")
+            setMedia(title, artist || "", status)
+        }, function () { setMedia("", "", "") })
+    }
+
+    function setMedia(title, artist, status) {
+        mediaTitle = title; mediaArtist = artist; mediaStatus = status
+    }
+
+    Timer {
+        interval: 5000
+        repeat: true
+        running: face.lit && !face.previewMedia
+        triggeredOnStart: true
+        onTriggered: face.pollMedia()
+    }
+
     width: 128
     height: 160
     color: palette.bg
@@ -368,10 +455,42 @@ Rectangle {
         anchors.fill: parent
         visible: !face.ringing
 
+        // Now playing takes the date's slot: title, then artist. Long lines
+        // scroll slowly while the display is lit.
+        Column {
+            x: 6
+            y: 31
+            width: parent.width - 12
+            spacing: 0
+            visible: face.showMedia
+
+            ScrollText {
+                width: parent.width
+                active: face.lit && face.showMedia
+                text: face.mediaGlyph + face.mediaLine1
+                color: face.fg
+                font.family: face.fontFamily
+                font.pixelSize: 13
+                font.bold: true
+                renderType: Text.NativeRendering
+            }
+
+            ScrollText {
+                width: parent.width
+                active: face.lit && face.showMedia
+                visible: text !== ""
+                text: face.mediaLine2
+                color: face.fg
+                font.family: face.fontFamily
+                font.pixelSize: 11
+                renderType: Text.NativeRendering
+            }
+        }
+
         Text {
             anchors.horizontalCenter: parent.horizontalCenter
             y: 34
-            visible: optShowDate.value !== false && optShowDate.value !== "false"
+            visible: (optShowDate.value !== false && optShowDate.value !== "false") && !face.showMedia
             text: face.dateText
             color: face.fg
             font.family: face.fontFamily

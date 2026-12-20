@@ -21,6 +21,10 @@ Page {
     ConfigurationValue { id: optFont;        key: "/apps/outerdisplay/font";                 defaultValue: "DejaVu Sans" }
     ConfigurationValue { id: optClockSize;   key: "/apps/outerdisplay/clock_size";           defaultValue: 46 }
     ConfigurationValue { id: optAppIcons;    key: "/apps/outerdisplay/app_icons";            defaultValue: "{}" }
+    ConfigurationValue { id: optShowMedia;   key: "/apps/outerdisplay/show_media";           defaultValue: true }
+    ConfigurationValue { id: optWakeSeconds; key: "/apps/outerdisplay/wake_seconds";         defaultValue: 8 }
+
+    WakeService { id: wake }
     ConfigurationValue { id: seenApps;       key: "/apps/outerdisplay/seen_apps";            defaultValue: "{}" }
     ConfigurationValue { id: optAppNames;    key: "/apps/outerdisplay/app_names";            defaultValue: "{}" }
 
@@ -128,6 +132,12 @@ Page {
 
                 Binding {
                     target: preview.item
+                    property: "previewMedia"
+                    value: previewMedia.checked ? { title: "Here Without You", artist: "3 Doors Down", status: "Playing" } : null
+                    when: preview.status === Loader.Ready
+                }
+                Binding {
+                    target: preview.item
                     property: "ringing"
                     value: previewCall.checked
                     when: preview.status === Loader.Ready
@@ -149,6 +159,11 @@ Page {
             TextSwitch {
                 id: previewCall
                 text: qsTr("Preview an incoming call")
+            }
+
+            TextSwitch {
+                id: previewMedia
+                text: qsTr("Preview music playing")
             }
 
             SectionHeader { text: qsTr("Options") }
@@ -197,6 +212,14 @@ Page {
             }
 
             TextSwitch {
+                text: qsTr("Show what's playing")
+                description: qsTr("Title and artist from the music player, in place of the date")
+                checked: page.isOn(optShowMedia.value)
+                automaticCheck: false
+                onClicked: optShowMedia.value = !checked
+            }
+
+            TextSwitch {
                 text: qsTr("Show notification counts")
                 description: qsTr("Missed calls, messages, and other notifications")
                 checked: page.isOn(optShowNotifs.value)
@@ -217,6 +240,29 @@ Page {
                 checked: page.isOn(optPretty.value)
                 automaticCheck: false
                 onClicked: optPretty.value = !checked
+            }
+
+            SectionHeader { text: qsTr("Multifunction button") }
+
+            TextSwitch {
+                text: qsTr("Single press lights the outer display")
+                description: qsTr("While the phone is closed. Double tap and long press keep their own actions.")
+                checked: wake.running
+                automaticCheck: false
+                enabled: !wake.busy
+                onClicked: wake.setOn(!wake.running)
+            }
+
+            Slider {
+                width: parent.width
+                label: qsTr("Stay lit for")
+                minimumValue: 3
+                maximumValue: 20
+                stepSize: 1
+                value: parseInt(optWakeSeconds.value) || 8
+                valueText: Math.round(value) + " s"
+                enabled: wake.running
+                onReleased: optWakeSeconds.value = Math.round(value)
             }
 
             SectionHeader { text: qsTr("Notification icons") }

@@ -1,14 +1,17 @@
 Name:       outerdisplay
 Summary:    Readable face for the Commodore Callback outer display
-Version:    0.3.0
+Version:    0.5.4
 Release:    1
 License:    MIT
 URL:        https://github.com/bzupnick/sailfish-outerdisplay
 Source0:    %{name}-%{version}.tar.gz
-BuildArch:  noarch
+BuildRequires: pkgconfig(dbus-1)
 Requires:   sailfishsilica-qt5 >= 0.10.9
 Requires:   libsailfishapp
 Requires:   nemo-qml-plugin-configuration-qt5
+Requires:   nemo-qml-plugin-dbus-qt5
+Requires:   dbus
+Requires:   systemd
 Requires:   dconf
 
 %description
@@ -22,12 +25,18 @@ itself from the /desktop/lipstick-jolla-home/aux_display_view setting.
 %setup -q
 
 %build
+gcc -O2 -Wall -o outerdisplay-keepalive src/outerdisplay-keepalive.c $(pkg-config --cflags --libs dbus-1)
 
 %install
 rm -rf %{buildroot}
 install -d %{buildroot}%{_datadir}/%{name}/face/%{version}
 install -d %{buildroot}%{_datadir}/%{name}/qml/pages
 install -d %{buildroot}%{_datadir}/applications
+install -d %{buildroot}%{_datadir}/%{name}/bin
+install -d %{buildroot}%{_userunitdir}
+install -m 755 bin/outerdisplay-wake.sh %{buildroot}%{_datadir}/%{name}/bin/
+install -m 755 outerdisplay-keepalive %{buildroot}%{_datadir}/%{name}/bin/
+install -m 644 systemd/outerdisplay-wake.service %{buildroot}%{_userunitdir}/
 # Each version gets its own directory: lipstick caches QML by URL, so a face
 # at an unchanged path would keep showing the old version until a reboot.
 install -m 644 face/*.qml %{buildroot}%{_datadir}/%{name}/face/%{version}/
@@ -64,7 +73,9 @@ if [ "$1" -eq 0 ]; then
     case "$cur" in *"/usr/share/outerdisplay/"*)
       dconf write /desktop/lipstick-jolla-home/aux_display_view "'"'"'/usr/share/feature-commodore/auxdisplay/AuxDisplay.qml'"'"'" ;;
     esac
-    dconf reset -f /apps/outerdisplay/ 2>/dev/null' || :
+    dconf reset -f /apps/outerdisplay/ 2>/dev/null
+    export XDG_RUNTIME_DIR=/run/user/100000
+    systemctl --user disable --now outerdisplay-wake.service 2>/dev/null' || :
 fi
 
 %files
@@ -72,3 +83,4 @@ fi
 %{_datadir}/%{name}
 %{_datadir}/applications/%{name}.desktop
 %{_datadir}/icons/hicolor/*/apps/%{name}.png
+%{_userunitdir}/outerdisplay-wake.service
