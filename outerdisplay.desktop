@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Outer Display
+Comment=Readable clock, battery and caller ID on the Callback's outer display
+Icon=outerdisplay
+Exec=sailfish-qml outerdisplay
+Categories=Utility;
+X-Nemo-Application-Type=silica-qt5
+
+[X-Sailjail]
+Sandboxing=Disabled

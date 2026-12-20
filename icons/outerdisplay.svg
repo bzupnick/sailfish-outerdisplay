@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 172 172" width="172" height="172">
+  <defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a3a3a"/><stop offset="1" stop-color="#101010"/></linearGradient></defs>
+  <rect x="6" y="6" width="160" height="160" rx="34" fill="url(#g)"/>
+  <rect x="46" y="30" width="80" height="112" rx="10" fill="#050400" stroke="#f5c000" stroke-width="4"/>
+  <!-- "12:34" drawn as bars, no font needed -->
+  <rect x="58" y="72" width="6" height="28" fill="#f5c000"/>
+  <rect x="68" y="72" width="12" height="6" fill="#f5c000"/><rect x="74" y="72" width="6" height="14" fill="#f5c000"/><rect x="68" y="83" width="12" height="6" fill="#f5c000"/><rect x="68" y="83" width="6" height="17" fill="#f5c000"/><rect x="68" y="94" width="12" height="6" fill="#f5c000"/>
+  <rect x="83" y="78" width="4" height="4" fill="#f5c000"/><rect x="83" y="92" width="4" height="4" fill="#f5c000"/>
+  <rect x="90" y="72" width="12" height="6" fill="#f5c000"/><rect x="96" y="72" width="6" height="28" fill="#f5c000"/><rect x="90" y="83" width="12" height="6" fill="#f5c000"/><rect x="90" y="94" width="12" height="6" fill="#f5c000"/>
+  <rect x="105" y="72" width="6" height="17" fill="#f5c000"/><rect x="105" y="83" width="12" height="6" fill="#f5c000"/><rect x="111" y="72" width="6" height="28" fill="#f5c000"/>
+  <rect x="60" y="48" width="52" height="4" rx="2" fill="#7a6000"/>
+  <rect x="60" y="120" width="52" height="4" rx="2" fill="#7a6000"/>
+</svg>
